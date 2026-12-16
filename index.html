@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="오스트라 제국 공식 가이드. 인물 도감과 연례 재앙 달력.">
+  <title>오스트라 제국 공식 가이드</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="icon" href="./assets/logo/clmt-logo.png">
+</head>
+<body>
+  <div class="app">
+    <h1 class="sr-only">오스트라 제국 공식 가이드</h1>
+
+    <section id="splash" class="splash" aria-label="시작 화면">
+      <div class="prism" aria-hidden="true"></div>
+      <div class="splash-center">
+        <img
+          class="splash-logo"
+          src="./assets/logo/clmt-logo.png"
+          alt="클래식 레몬 밀크티"
+          onerror="this.hidden=true; document.getElementById('splash-fallback').hidden=false;"
+        >
+        <p id="splash-fallback" class="logo-type" hidden>OSTRA · 742</p>
+        <p class="splash-title">오스트라 제국 공식 가이드</p>
+      </div>
+      <div class="enter-wrap">
+        <button id="enter" class="enter" type="button">
+          <span class="enter-ko">입장하기</span>
+          <span class="enter-en">ENTER</span>
+        </button>
+      </div>
+    </section>
+
+    <div id="shell" class="shell" inert>
+      <header class="topbar">
+        <button id="home" class="brand" type="button" aria-label="시작 화면으로">
+          <img
+            src="./assets/logo/clmt-logo.png"
+            alt=""
+            onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+          >
+          <span class="brand-fallback" hidden>OSTRA</span>
+        </button>
+        <nav id="tabs" class="tabs" role="tablist" aria-label="색인"></nav>
+        <button id="bgm" class="icon-btn" type="button" aria-pressed="false" aria-label="BGM 켜기">
+          <svg class="icon icon-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h3.2L12 6.5v11L7.2 14H4v-4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M16 9.2a3.8 3.8 0 0 1 0 5.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M18 7a6.5 6.5 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <svg class="icon icon-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h3.2L12 6.5v11L7.2 14H4v-4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M16.5 10.2l4 3.6M20.5 10.2l-4 3.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </header>
+
+      <main id="stage" class="stage">
+        <section class="view" data-view="characters" aria-label="인물 도감">
+          <div class="toolbar">
+            <p class="toolbar-label">층위</p>
+            <div id="filters" class="filters" role="group" aria-label="층위 필터"></div>
+            <p id="char-count" class="toolbar-count"></p>
+          </div>
+          <div id="char-grid" class="char-grid" aria-label="인물 목록"></div>
+        </section>
+
+        <section class="view" data-view="calendar" hidden aria-label="연례 재앙 달력">
+          <div class="cal-layout">
+            <div id="month-grid" class="month-grid" aria-label="12개월"></div>
+            <aside id="month-detail" class="detail"></aside>
+          </div>
+        </section>
+        <!-- 향후 탭: <section class="view" data-view="generator" hidden></section> -->
+      </main>
+    </div>
+
+    <div id="modal" class="modal" hidden></div>
+    <p id="live" class="sr-only" aria-live="polite"></p>
+  </div>
+  <noscript><p class="noscript">가이드를 여시려면 자바스크립트가 필요합니다.</p></noscript>
+  <script src="./data.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
