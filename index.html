@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="description" content="오스트라 제국 공식 가이드. 인물 도감과 연례 재앙 달력.">
+  <meta name="description" content="오스트라 제국 공식 가이드. 인물 도감, 연례 재앙 달력, 영애 생성기.">
   <title>오스트라 제국 공식 가이드</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -70,15 +70,46 @@
             <aside id="month-detail" class="detail"></aside>
           </div>
         </section>
-        <!-- 향후 탭: <section class="view" data-view="generator" hidden></section> -->
+        <section class="view" data-view="generator" hidden aria-label="영애 생성기">
+          <div class="gen">
+            <div class="gen-console" id="gen-console">
+              <div class="gen-controls">
+                <button id="gen-roll" class="gen-roll" type="button">전체 랜덤 돌리기</button>
+                <label class="gen-switch">
+                  <input id="gen-middle" type="checkbox" checked>
+                  <span class="gen-switch-ui" aria-hidden="true"></span>
+                  <span>미들네임 포함</span>
+                </label>
+                <button id="gen-unlock" class="gen-unlock" type="button">잠금 전체 해제</button>
+              </div>
+              <div id="gen-names" class="gen-names"></div>
+              <div id="gen-slots" class="gen-slots"></div>
+            </div>
+            <aside class="gen-sheet">
+              <div class="gen-sheet-top">
+                <div id="gen-chibi" class="gen-chibi" aria-hidden="true"></div>
+                <div class="gen-sheet-intro">
+                  <p id="gen-live-name" class="gen-live-name"></p>
+                  <p id="gen-live-meta" class="gen-live-meta"></p>
+                  <button id="gen-commit" class="gen-commit" type="button">이 영애로 결정!</button>
+                </div>
+              </div>
+              <textarea id="gen-output" class="gen-output" aria-label="페르소나 초안" spellcheck="false"></textarea>
+              <button id="gen-copy" class="gen-copy" type="button">페르소나 복사하기</button>
+              <p class="gen-note">* 참고용 초안입니다. 텍스트 박스에서 자유롭게 수정 후 복사해 사용하세요.</p>
+            </aside>
+          </div>
+        </section>
       </main>
     </div>
 
     <div id="modal" class="modal" hidden></div>
+    <p id="gen-toast" class="gen-toast" role="status" hidden></p>
     <p id="live" class="sr-only" aria-live="polite"></p>
   </div>
   <noscript><p class="noscript">가이드를 여시려면 자바스크립트가 필요합니다.</p></noscript>
   <script src="./data.js"></script>
+  <script src="./generator-data.js"></script>
   <script src="./audio.js"></script>
   <script src="./app.js"></script>
 </body>
