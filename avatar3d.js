@@ -2,12 +2,14 @@
 const OstraAvatar3D = (() => {
   const SKIN = 0xfaf3f0;
   const LEMON = 0xfff176;
-  const BOOT = 0x4a5568;
-  const CUFF = 0xf4f7fb;
+  const BOOT = 0xe3e7ef;
+  const STRAP = 0x4a5568;
+  const SOLE = 0x5b6475;
   const DRESSES = [0xe7dfff, 0xd7e6ff, 0xeef3fb, 0x2c3a52, 0xf3d5de, 0xc9d6f0];
   const HAIR_STYLES = ["bob", "long", "twin", "hime", "drill"];
   const PROPS = ["crown", "pin", "muffler"];
-  const NECK_TOP = 1.17;
+  const NECK_TOP = 1.38;
+  const HEAD_SCALE = 0.9;
 
   let host = null;
   let renderer = null;
@@ -43,6 +45,10 @@ const OstraAvatar3D = (() => {
     return next;
   }
 
+  function shade(color, amount) {
+    return color.clone().lerp(new THREE.Color(0x1b1d24), amount);
+  }
+
   function cssHex(color) {
     return "#" + color.getHexString();
   }
@@ -74,64 +80,41 @@ const OstraAvatar3D = (() => {
     return [left, right];
   }
 
-  function roundRect(g, x, y, w, h, r) {
-    const radius = Math.min(r, w / 2, h / 2);
-    g.beginPath();
-    g.moveTo(x + radius, y);
-    g.arcTo(x + w, y, x + w, y + h, radius);
-    g.arcTo(x + w, y + h, x, y + h, radius);
-    g.arcTo(x, y + h, x, y, radius);
-    g.arcTo(x, y, x + w, y, radius);
-    g.closePath();
-  }
-
-  function eyePath(g, left, top, mood, inner) {
-    const w = 12;
-    const h = 15;
-    const right = left + w;
-    const bottom = top + h;
-    g.beginPath();
-    if (mood === "sleepy") {
-      const lid = top + 6;
-      g.moveTo(left, lid);
-      g.lineTo(right, lid);
-      g.quadraticCurveTo(right, bottom, left + w / 2, bottom);
-      g.quadraticCurveTo(left, bottom, left, lid);
-      g.closePath();
-      return;
-    }
-    if (mood === "sly") {
-      const outerX = left + (inner > 0 ? 0 : w);
-      const innerX = left + (inner > 0 ? w : 0);
-      g.moveTo(outerX, top + 1);
-      g.lineTo(innerX, top + 5);
-      g.quadraticCurveTo(innerX, bottom, left + w / 2, bottom - 1);
-      g.quadraticCurveTo(outerX, bottom, outerX, top + 1);
-      g.closePath();
-      return;
-    }
-    roundRect(g, left, top, w, h, mood === "cute" ? 6 : 4);
-  }
-
-  function drawEye(g, cx, color, mood, inner) {
-    const left = cx - 6;
-    const top = 65;
-    const dark = darker(color);
-    g.fillStyle = cssHex(color);
-    eyePath(g, left, top, mood, inner);
+  // side: -1 for the eye on the viewer's left, 1 for the viewer's right.
+  function drawEye(g, cx, cy, color, mood, side) {
+    let w = 15;
+    let h = 19;
+    let tilt = 0;
+    if (mood === "cute") { w = 16; h = 21; }
+    else if (mood === "sly") { w = 17; h = 14; tilt = -side * 0.38; }
+    const oval = () => {
+      g.beginPath();
+      g.ellipse(cx, cy, w / 2, h / 2, tilt, 0, Math.PI * 2);
+    };
+    g.fillStyle = cssHex(shade(color, 0.5));
+    oval();
     g.fill();
     g.save();
-    eyePath(g, left, top, mood, inner);
+    oval();
     g.clip();
-    g.fillStyle = cssHex(dark);
-    g.fillRect(left, top, 12, 3);
+    g.fillStyle = cssHex(shade(color, 0.12));
+    g.fillRect(cx - w, cy + 1, w * 2, h);
+    g.fillStyle = cssHex(shade(color, 0.78));
+    g.fillRect(cx - w, cy - h / 2 - 2, w * 2, 5);
     g.restore();
-    g.fillStyle = "#FFFFFF";
-    const hx = inner > 0 ? left + 7 : left + 3;
-    g.fillRect(hx, mood === "sleepy" ? top + 6 : top + 1, 2, 2);
+    if (mood === "sleepy") {
+      g.fillStyle = "#FAF3F0";
+      g.fillRect(cx - w / 2 - 1, cy - h / 2 - 1, w + 2, 8);
+      g.fillStyle = cssHex(shade(color, 0.78));
+      g.fillRect(cx - w / 2 + 1, cy - h / 2 + 7, w - 2, 2);
+    }
+    if (mood === "cute") {
+      g.fillStyle = "#FFFFFF";
+      g.fillRect(cx - side * 3 - 1, cy - 5, 2, 2);
+    }
   }
 
-  function faceTexture(eyes, impression) {
+  function faceTexture(eyes, impression, hairColor) {
     const canvas = document.createElement("canvas");
     canvas.width = 256;
     canvas.height = 128;
@@ -140,16 +123,26 @@ const OstraAvatar3D = (() => {
     const pair = eyePair(eyes);
     g.fillStyle = "#FAF3F0";
     g.fillRect(0, 0, 256, 128);
-    // Canvas x=114 is the viewer's left, which is the character's right eye.
-    drawEye(g, 114, pair[1], mood, 1);
-    drawEye(g, 142, pair[0], mood, -1);
-    g.fillStyle = "rgba(255, 160, 180, 0.55)";
-    g.fillRect(104, 82, 5, 3);
-    g.fillRect(152, 82, 5, 3);
-    if (mood === "cute" || mood === "sly") {
-      g.fillStyle = "rgba(210, 150, 160, 0.85)";
-      g.fillRect(127, 86, 3, 1);
-    }
+    // Canvas x=109 is the viewer's left, which is the character's right eye.
+    drawEye(g, 109, 70, pair[1], mood, -1);
+    drawEye(g, 147, 70, pair[0], mood, 1);
+    g.fillStyle = "rgba(255, 160, 180, 0.4)";
+    g.fillRect(99, 83, 5, 3);
+    g.fillRect(152, 83, 5, 3);
+    // The fringe is painted onto the face: two peaks of skin and a centre
+    // wedge that ends between the eyes.
+    g.fillStyle = cssHex(hairColor);
+    g.beginPath();
+    g.rect(0, 0, 256, 128);
+    [
+      [100, 128], [100, 96], [97, 64], [107, 41], [126, 71], [128, 74],
+      [130, 71], [149, 41], [159, 64], [156, 96], [156, 128],
+    ].forEach((point, index) => {
+      if (index === 0) g.moveTo(point[0], point[1]);
+      else g.lineTo(point[0], point[1]);
+    });
+    g.closePath();
+    g.fill("evenodd");
     const texture = new THREE.CanvasTexture(canvas);
     texture.magFilter = THREE.NearestFilter;
     texture.minFilter = THREE.NearestFilter;
@@ -157,40 +150,26 @@ const OstraAvatar3D = (() => {
     return texture;
   }
 
-  function bangs(parent, color, streak) {
-    const center = add(parent, new THREE.ConeGeometry(0.2, 0.56, 4), color, 0, 0.24, 0.54, Math.PI, 0, 0);
-    center.scale.z = 0.32;
+  function sideLocks(parent, color, streak) {
     [-1, 1].forEach((side) => {
-      const wing = add(
+      const lock = add(
         parent,
-        new THREE.ConeGeometry(0.18, 0.48, 4),
+        new THREE.ConeGeometry(0.13, 0.9, 4),
         side < 0 ? streak : color,
-        side * 0.26,
-        0.27,
-        0.46,
+        side * 0.53,
+        -0.2,
+        0.24,
         Math.PI,
-        side * 0.35,
-        0
+        0,
+        side * -0.08
       );
-      wing.scale.z = 0.32;
+      lock.scale.z = 0.5;
     });
   }
 
-  function sideLocks(parent, color, dark) {
-    [-1, 1].forEach((side, index) => {
-      const lock = add(
-        parent,
-        new THREE.ConeGeometry(0.14, 0.72, 4),
-        index === 0 ? dark : color,
-        side * 0.52,
-        -0.08,
-        0.22,
-        Math.PI,
-        0,
-        side * -0.12
-      );
-      lock.scale.z = 0.55;
-    });
+  function ahoge(parent, color) {
+    add(parent, new THREE.ConeGeometry(0.03, 0.3, 4), color, 0.05, 0.8, 0.02, 0.2, 0, -0.7);
+    add(parent, new THREE.ConeGeometry(0.022, 0.2, 4), color, -0.04, 0.76, 0.04, 0.1, 0, 0.5);
   }
 
   function longHair(parent, color, dark) {
@@ -216,7 +195,7 @@ const OstraAvatar3D = (() => {
       longHair(parent, color, dark);
       if (style === "hime") {
         [-1, 1].forEach((side) => {
-          add(parent, new THREE.BoxGeometry(0.16, 0.58, 0.18), color, side * 0.5, -0.2, 0.16);
+          add(parent, new THREE.BoxGeometry(0.16, 0.58, 0.18), color, side * 0.52, -0.22, 0.22);
         });
       }
       return;
@@ -224,7 +203,7 @@ const OstraAvatar3D = (() => {
     if (style === "twin") {
       [-1, 1].forEach((side, index) => {
         const tone = index === 1 ? color : dark;
-        const tail = add(parent, new THREE.ConeGeometry(0.2, 0.95, 4), tone, side * 0.62, 0.15 - 0.475, -0.25, Math.PI, 0, side * 0.22);
+        const tail = add(parent, new THREE.ConeGeometry(0.2, 0.95, 4), tone, side * 0.62, -0.325, -0.25, Math.PI, 0, side * 0.22);
         tail.scale.z = 0.72;
         add(parent, new THREE.SphereGeometry(0.07, 6, 5), LEMON, side * 0.62, 0.2, -0.18);
         add(parent, new THREE.ConeGeometry(0.06, 0.12, 4), LEMON, side * 0.62 - 0.08, 0.12, -0.12, 0, 0, 0.8);
@@ -237,11 +216,11 @@ const OstraAvatar3D = (() => {
       [0, 1, 2].forEach((step) => {
         const curl = add(
           parent,
-          new THREE.ConeGeometry(0.2 - step * 0.03, 0.24, 6),
+          new THREE.ConeGeometry(0.18 - step * 0.025, 0.28, 6),
           tone,
-          side * 0.56,
-          -0.15 - step * 0.14,
-          -0.05,
+          side * 0.66,
+          -0.3 - step * 0.19,
+          -0.08,
           Math.PI,
           0,
           side * (0.3 + step * 0.18)
@@ -259,16 +238,16 @@ const OstraAvatar3D = (() => {
       return;
     }
     if (kind === "pin") {
-      add(parent, new THREE.SphereGeometry(0.045, 6, 5), LEMON, 0.48, 0.22, 0.22);
-      add(parent, new THREE.ConeGeometry(0.07, 0.14, 4), LEMON, 0.4, 0.16, 0.24, 0, 0, 0.9);
-      add(parent, new THREE.ConeGeometry(0.07, 0.14, 4), LEMON, 0.56, 0.16, 0.2, 0, 0, -0.7);
+      add(parent, new THREE.SphereGeometry(0.045, 6, 5), LEMON, 0.64, 0.3, 0.14);
+      add(parent, new THREE.ConeGeometry(0.07, 0.14, 4), LEMON, 0.58, 0.24, 0.16, 0, 0, 0.9);
+      add(parent, new THREE.ConeGeometry(0.07, 0.14, 4), LEMON, 0.7, 0.24, 0.1, 0, 0, -0.7);
       return;
     }
     const scarf = dress.clone();
     scarf.offsetHSL(0, 0, scarf.getHSL({ h: 0, s: 0, l: 0 }).l > 0.7 ? -0.08 : 0.12);
-    add(parent, new THREE.TorusGeometry(0.17, 0.042, 5, 8), scarf, 0, -0.52, 0.02, Math.PI / 2, 0, 0);
-    add(parent, new THREE.ConeGeometry(0.055, 0.11, 4), LEMON, -0.07, -0.6, 0.16, 0, 0, 0.8);
-    add(parent, new THREE.ConeGeometry(0.055, 0.11, 4), LEMON, 0.07, -0.6, 0.16, 0, 0, -0.8);
+    add(parent, new THREE.TorusGeometry(0.15, 0.042, 5, 8), scarf, 0, -0.56, 0.02, Math.PI / 2, 0, 0);
+    add(parent, new THREE.ConeGeometry(0.055, 0.11, 4), LEMON, -0.07, -0.63, 0.15, 0, 0, 0.8);
+    add(parent, new THREE.ConeGeometry(0.055, 0.11, 4), LEMON, 0.07, -0.63, 0.15, 0, 0, -0.8);
   }
 
   function collarColor(dress) {
@@ -281,25 +260,30 @@ const OstraAvatar3D = (() => {
     body = new THREE.Group();
     figure.add(body);
     [-1, 1].forEach((side) => {
-      add(body, new THREE.CylinderGeometry(0.17, 0.18, 0.07, 6), LEMON, side * 0.12, 0.035, 0.04);
-      add(body, new THREE.CylinderGeometry(0.08, 0.16, 0.42, 6), BOOT, side * 0.12, 0.28, 0.04);
+      const x = side * 0.11;
+      add(body, new THREE.CylinderGeometry(0.15, 0.16, 0.06, 8), SOLE, x, 0.03, 0.04);
+      const toe = add(body, new THREE.SphereGeometry(0.14, 8, 6), BOOT, x, 0.11, 0.08);
+      toe.scale.set(0.95, 0.62, 1.3);
+      add(body, new THREE.CylinderGeometry(0.12, 0.15, 0.32, 8), BOOT, x, 0.21, 0);
+      add(body, new THREE.CylinderGeometry(0.126, 0.126, 0.05, 8), STRAP, x, 0.33, 0);
+      add(body, new THREE.CylinderGeometry(0.058, 0.064, 0.3, 6), SKIN, x, 0.5, 0);
     });
-    add(body, new THREE.CylinderGeometry(0.19, 0.42, 0.65, 8), dress, 0, 0.685, 0);
-    add(body, new THREE.CylinderGeometry(0.4, 0.44, 0.06, 8), darker(dress), 0, 0.39, 0);
-    add(body, new THREE.CylinderGeometry(0.22, 0.24, 0.055, 8), LEMON, 0, 0.6, 0);
-    add(body, new THREE.ConeGeometry(0.045, 0.09, 4), LEMON, -0.07, 0.56, 0.22, 0, 0, 0.9);
-    add(body, new THREE.ConeGeometry(0.045, 0.09, 4), LEMON, 0.07, 0.56, 0.22, 0, 0, -0.9);
-    add(body, new THREE.CylinderGeometry(0.15, 0.2, 0.08, 8), collarColor(dress), 0, 0.98, 0);
-    add(body, new THREE.CylinderGeometry(0.11, 0.13, 0.18, 6), SKIN, 0, 1.08, 0);
+    add(body, new THREE.CylinderGeometry(0.2, 0.32, 0.62, 8), dress, 0, 0.91, 0);
+    add(body, new THREE.CylinderGeometry(0.32, 0.335, 0.05, 8), darker(dress), 0, 0.625, 0);
+    add(body, new THREE.CylinderGeometry(0.25, 0.255, 0.05, 8), LEMON, 0, 1.0, 0);
+    add(body, new THREE.ConeGeometry(0.045, 0.09, 4), LEMON, -0.07, 0.97, 0.25, 0, 0, 0.9);
+    add(body, new THREE.ConeGeometry(0.045, 0.09, 4), LEMON, 0.07, 0.97, 0.25, 0, 0, -0.9);
+    add(body, new THREE.CylinderGeometry(0.15, 0.21, 0.08, 8), collarColor(dress), 0, 1.21, 0);
+    add(body, new THREE.CylinderGeometry(0.1, 0.12, 0.18, 6), SKIN, 0, 1.29, 0);
     [-1, 1].forEach((side) => {
       const arm = new THREE.Group();
-      arm.position.set(side * 0.24, 0.9, 0.2);
-      arm.rotation.z = side * 0.26;
-      arm.rotation.x = 0.42;
+      arm.position.set(side * 0.26, 1.14, 0.03);
+      arm.rotation.z = side * 0.3;
+      arm.rotation.x = -0.16;
       body.add(arm);
-      add(arm, new THREE.CylinderGeometry(0.062, 0.068, 0.58, 6), darker(dress), 0, -0.29, 0);
-      add(arm, new THREE.CylinderGeometry(0.078, 0.08, 0.08, 6), CUFF, 0, -0.5, 0);
-      add(arm, new THREE.SphereGeometry(0.074, 8, 6), SKIN, 0, -0.62, 0.02);
+      add(arm, new THREE.CylinderGeometry(0.1, 0.13, 0.2, 8), dress, 0, -0.07, 0);
+      add(arm, new THREE.CylinderGeometry(0.058, 0.064, 0.6, 6), SKIN, 0, -0.38, 0);
+      add(arm, new THREE.SphereGeometry(0.072, 8, 6), SKIN, 0, -0.7, 0);
     });
   }
 
@@ -318,22 +302,25 @@ const OstraAvatar3D = (() => {
     body.scale.y = bodyScale;
 
     head = new THREE.Group();
-    head.position.y = NECK_TOP * bodyScale + 0.49;
+    head.position.y = NECK_TOP * bodyScale + 0.44;
+    head.scale.setScalar(HEAD_SCALE);
     figure.add(head);
 
-    const volume = add(head, new THREE.SphereGeometry(0.67, 14, 12), hairHex, 0, 0.05, -0.14);
-    volume.scale.set(1.03, 0.98, 1.02);
+    // Pushed back so it wraps the crown, temples, and nape while the face
+    // sphere stays in front of it.
+    const volume = add(head, new THREE.SphereGeometry(0.66, 16, 12), hairHex, 0, 0.05, -0.14);
+    volume.scale.set(1.05, 1, 1.02);
     const nape = add(head, new THREE.CylinderGeometry(0.36, 0.44, 0.32, 8), hairHex, 0, -0.32, -0.25);
     nape.scale.set(1.15, 0.8, 0.62);
 
-    const texture = faceTexture(data.eyes || {}, data.impression);
-    const face = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 12), mat(0xffffff, { map: texture }));
+    const texture = faceTexture(data.eyes || {}, data.impression, hairHex);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 12), mat(0xffffff, { map: texture }));
     face.scale.set(1.02, 0.92, 0.96);
     face.rotation.y = -Math.PI / 2;
     head.add(face);
 
-    bangs(head, hairHex, streak);
-    if (style !== "hime") sideLocks(head, hairHex, dark);
+    if (style !== "hime") sideLocks(head, hairHex, streak);
+    ahoge(head, hairHex);
     backHair(head, style, hairHex, dark);
     accessory(head, prop, dress);
   }
@@ -435,7 +422,7 @@ const OstraAvatar3D = (() => {
     scene.add(actor);
     figure = new THREE.Group();
     figure.position.y = -1.18;
-    figure.scale.setScalar(1.12);
+    figure.scale.setScalar(0.94);
     actor.add(figure);
     spin = bindSpin(canvas);
     observer = new ResizeObserver(resize);
