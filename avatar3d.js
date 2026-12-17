@@ -85,40 +85,50 @@ const OstraAvatar3D = (() => {
     g.closePath();
   }
 
-  function drawEye(g, cx, cy, color, mood, outer) {
-    const dark = darker(color);
-    let w = 26;
-    let h = 20;
-    if (mood === "cute") { w = 28; h = 26; }
-    else if (mood === "sleepy") { w = 28; h = 14; }
-    else if (mood === "sly") { w = 26; h = 16; }
-    g.save();
-    g.translate(cx, cy);
-    if (mood === "sly") g.rotate(outer * -0.4);
-    g.fillStyle = cssHex(color);
+  function eyePath(g, left, top, mood, inner) {
+    const w = 12;
+    const h = 15;
+    const right = left + w;
+    const bottom = top + h;
+    g.beginPath();
     if (mood === "sleepy") {
-      g.beginPath();
-      g.moveTo(-w / 2, 0);
-      g.lineTo(w / 2, 0);
-      g.quadraticCurveTo(w / 2, h * 0.95, 0, h * 0.95);
-      g.quadraticCurveTo(-w / 2, h * 0.95, -w / 2, 0);
+      const lid = top + 6;
+      g.moveTo(left, lid);
+      g.lineTo(right, lid);
+      g.quadraticCurveTo(right, bottom, left + w / 2, bottom);
+      g.quadraticCurveTo(left, bottom, left, lid);
       g.closePath();
-      g.fill();
-      g.fillStyle = cssHex(dark);
-      g.fillRect(-w / 2, -2, w, 3);
-    } else {
-      roundRect(g, -w / 2, -h / 2, w, h, 7);
-      g.fill();
-      g.lineWidth = 2;
-      g.strokeStyle = cssHex(darker(dark));
-      g.stroke();
-      g.fillStyle = cssHex(dark);
-      g.fillRect(-w / 2 + 2, -h / 2, w - 4, 4);
-      g.fillStyle = "#FFFFFF";
-      g.fillRect(-w * 0.22, -h * 0.28, 6, 5);
-      if (mood === "cute") g.fillRect(w * 0.1, 0, 3, 3);
+      return;
     }
+    if (mood === "sly") {
+      const outerX = left + (inner > 0 ? 0 : w);
+      const innerX = left + (inner > 0 ? w : 0);
+      g.moveTo(outerX, top + 1);
+      g.lineTo(innerX, top + 5);
+      g.quadraticCurveTo(innerX, bottom, left + w / 2, bottom - 1);
+      g.quadraticCurveTo(outerX, bottom, outerX, top + 1);
+      g.closePath();
+      return;
+    }
+    roundRect(g, left, top, w, h, mood === "cute" ? 6 : 4);
+  }
+
+  function drawEye(g, cx, color, mood, inner) {
+    const left = cx - 6;
+    const top = 65;
+    const dark = darker(color);
+    g.fillStyle = cssHex(color);
+    eyePath(g, left, top, mood, inner);
+    g.fill();
+    g.save();
+    eyePath(g, left, top, mood, inner);
+    g.clip();
+    g.fillStyle = cssHex(dark);
+    g.fillRect(left, top, 12, 3);
     g.restore();
+    g.fillStyle = "#FFFFFF";
+    const hx = inner > 0 ? left + 7 : left + 3;
+    g.fillRect(hx, mood === "sleepy" ? top + 6 : top + 1, 2, 2);
   }
 
   function faceTexture(eyes, impression) {
@@ -130,23 +140,15 @@ const OstraAvatar3D = (() => {
     const pair = eyePair(eyes);
     g.fillStyle = "#FAF3F0";
     g.fillRect(0, 0, 256, 128);
-    // Increasing canvas x faces the character's right after the head yaw.
-    drawEye(g, 142, 78, pair[0], mood, -1);
-    drawEye(g, 114, 78, pair[1], mood, 1);
-    g.fillStyle = "#FFB7C5";
-    g.fillRect(128, 98, 8, 5);
-    g.fillRect(112, 98, 8, 5);
-    g.fillStyle = "#E7A0AE";
-    if (mood === "sly") {
-      g.save();
-      g.translate(130, 104);
-      g.rotate(-0.45);
-      g.fillRect(0, 0, 9, 2);
-      g.restore();
-    } else if (mood === "cute") {
-      g.fillRect(126, 104, 4, 3);
-    } else {
-      g.fillRect(122, 103, mood === "sleepy" ? 12 : 8, 2);
+    // Canvas x=114 is the viewer's left, which is the character's right eye.
+    drawEye(g, 114, pair[1], mood, 1);
+    drawEye(g, 142, pair[0], mood, -1);
+    g.fillStyle = "rgba(255, 160, 180, 0.55)";
+    g.fillRect(104, 82, 5, 3);
+    g.fillRect(152, 82, 5, 3);
+    if (mood === "cute" || mood === "sly") {
+      g.fillStyle = "rgba(210, 150, 160, 0.85)";
+      g.fillRect(127, 86, 3, 1);
     }
     const texture = new THREE.CanvasTexture(canvas);
     texture.magFilter = THREE.NearestFilter;
@@ -156,68 +158,78 @@ const OstraAvatar3D = (() => {
   }
 
   function bangs(parent, color, streak) {
-    [
-      { x: -0.24, y: 0.26, h: 0.2, r: 0.08, tone: color },
-      { x: -0.12, y: 0.22, h: 0.26, r: 0.075, tone: streak },
-      { x: 0, y: 0.16, h: 0.34, r: 0.065, tone: color },
-      { x: 0.12, y: 0.22, h: 0.26, r: 0.075, tone: color },
-      { x: 0.24, y: 0.26, h: 0.2, r: 0.08, tone: color },
-    ].forEach((spec) => {
-      const cone = add(parent, new THREE.ConeGeometry(spec.r, spec.h, 4), spec.tone, spec.x, spec.y, 0.7, Math.PI - 0.22, 0, spec.x * -0.45);
-      cone.scale.z = 0.42;
+    const center = add(parent, new THREE.ConeGeometry(0.2, 0.56, 4), color, 0, 0.24, 0.54, Math.PI, 0, 0);
+    center.scale.z = 0.32;
+    [-1, 1].forEach((side) => {
+      const wing = add(
+        parent,
+        new THREE.ConeGeometry(0.18, 0.48, 4),
+        side < 0 ? streak : color,
+        side * 0.26,
+        0.27,
+        0.46,
+        Math.PI,
+        side * 0.35,
+        0
+      );
+      wing.scale.z = 0.32;
     });
   }
 
-  function sideLocks(parent, color, dark, long) {
+  function sideLocks(parent, color, dark) {
     [-1, 1].forEach((side, index) => {
       const lock = add(
         parent,
-        new THREE.ConeGeometry(long ? 0.14 : 0.12, long ? 0.86 : 0.64, 4),
+        new THREE.ConeGeometry(0.14, 0.72, 4),
         index === 0 ? dark : color,
-        side * 0.62,
-        long ? -0.32 : -0.2,
-        0.24,
+        side * 0.52,
+        -0.08,
+        0.22,
         Math.PI,
         0,
-        side * 0.12
+        side * -0.12
       );
-      lock.scale.set(long ? 1.05 : 0.9, 1, 0.55);
+      lock.scale.z = 0.55;
     });
+  }
+
+  function longHair(parent, color, dark) {
+    const inner = add(parent, new THREE.CylinderGeometry(0.52, 0.46, 1.05, 8), dark, 0, -0.62, -0.18);
+    inner.scale.set(1.05, 1, 0.48);
+    const outer = add(parent, new THREE.CylinderGeometry(0.62, 0.54, 1.2, 8), color, 0, -0.7, -0.32);
+    outer.scale.set(1.08, 1, 0.42);
   }
 
   function backHair(parent, style, color, dark) {
     if (style === "bob") {
-      const outer = add(parent, new THREE.SphereGeometry(0.48, 10, 8), color, 0, -0.2, -0.12);
-      outer.scale.set(1.12, 0.58, 0.72);
-      const inner = add(parent, new THREE.SphereGeometry(0.4, 8, 6), dark, 0, -0.16, -0.16);
-      inner.scale.set(0.95, 0.42, 0.55);
+      [
+        { x: 0, y: -0.36, z: -0.34, rz: 0, ry: 0 },
+        { x: -0.3, y: -0.28, z: -0.2, rz: 0.28, ry: 0.35 },
+        { x: 0.3, y: -0.28, z: -0.2, rz: -0.28, ry: -0.35 },
+      ].forEach((chunk, index) => {
+        const mesh = add(parent, new THREE.CylinderGeometry(0.26, 0.3, 0.4, 8), index === 1 ? dark : color, chunk.x, chunk.y, chunk.z, 0.35, chunk.ry, chunk.rz);
+        mesh.scale.set(1.15, 1, 0.7);
+      });
       return;
     }
-    if (style === "long") {
-      const under = add(parent, new THREE.ConeGeometry(0.32, 1.05, 6), dark, 0, -0.55, -0.16, Math.PI, 0, 0);
-      under.scale.set(1.35, 1, 0.55);
-      const outer = add(parent, new THREE.ConeGeometry(0.36, 1.2, 6), color, 0, -0.62, -0.28, Math.PI, 0, 0);
-      outer.scale.set(1.45, 1, 0.48);
-      [-1, 1].forEach((side) => {
-        const sideSheet = add(parent, new THREE.ConeGeometry(0.16, 0.9, 4), side < 0 ? dark : color, side * 0.4, -0.48, -0.02, Math.PI, 0, side * 0.15);
-        sideSheet.scale.z = 0.6;
-      });
+    if (style === "long" || style === "hime") {
+      longHair(parent, color, dark);
+      if (style === "hime") {
+        [-1, 1].forEach((side) => {
+          add(parent, new THREE.BoxGeometry(0.16, 0.58, 0.18), color, side * 0.5, -0.2, 0.16);
+        });
+      }
       return;
     }
     if (style === "twin") {
       [-1, 1].forEach((side, index) => {
         const tone = index === 1 ? color : dark;
-        add(parent, new THREE.SphereGeometry(0.13, 7, 6), tone, side * 0.58, 0.05, 0.1);
-        const tail = add(parent, new THREE.ConeGeometry(0.16, 0.92, 5), tone, side * 0.64, -0.48, 0.06, Math.PI, 0, side * 0.16);
-        tail.scale.z = 0.7;
+        const tail = add(parent, new THREE.ConeGeometry(0.2, 0.95, 4), tone, side * 0.62, 0.15 - 0.475, -0.25, Math.PI, 0, side * 0.22);
+        tail.scale.z = 0.72;
+        add(parent, new THREE.SphereGeometry(0.07, 6, 5), LEMON, side * 0.62, 0.2, -0.18);
+        add(parent, new THREE.ConeGeometry(0.06, 0.12, 4), LEMON, side * 0.62 - 0.08, 0.12, -0.12, 0, 0, 0.8);
+        add(parent, new THREE.ConeGeometry(0.06, 0.12, 4), LEMON, side * 0.62 + 0.08, 0.12, -0.12, 0, 0, -0.8);
       });
-      return;
-    }
-    if (style === "hime") {
-      const back = add(parent, new THREE.ConeGeometry(0.32, 0.7, 6), color, 0, -0.28, -0.26, Math.PI, 0, 0);
-      back.scale.set(1.2, 1, 0.3);
-      const under = add(parent, new THREE.ConeGeometry(0.26, 0.58, 5), dark, 0, -0.22, -0.2, Math.PI, 0, 0);
-      under.scale.set(1.05, 1, 0.26);
       return;
     }
     [-1, 1].forEach((side, index) => {
@@ -225,16 +237,16 @@ const OstraAvatar3D = (() => {
       [0, 1, 2].forEach((step) => {
         const curl = add(
           parent,
-          new THREE.ConeGeometry(0.15 - step * 0.025, 0.16, 6),
+          new THREE.ConeGeometry(0.2 - step * 0.03, 0.24, 6),
           tone,
-          side * 0.68,
-          0.06 - step * 0.15,
-          0.02,
+          side * 0.56,
+          -0.15 - step * 0.14,
+          -0.05,
           Math.PI,
           0,
-          side * (0.4 + step * 0.25)
+          side * (0.3 + step * 0.18)
         );
-        curl.scale.z = 0.7;
+        curl.scale.z = 0.85;
       });
     });
   }
@@ -242,7 +254,7 @@ const OstraAvatar3D = (() => {
   function accessory(parent, kind, dress) {
     if (kind === "crown") {
       [-0.12, 0, 0.12].forEach((x, index) => {
-        add(parent, new THREE.ConeGeometry(index === 1 ? 0.07 : 0.05, index === 1 ? 0.16 : 0.11, 4), LEMON, x, 0.6, 0.02);
+        add(parent, new THREE.ConeGeometry(index === 1 ? 0.07 : 0.05, index === 1 ? 0.16 : 0.11, 4), LEMON, x, 0.74, 0.04);
       });
       return;
     }
@@ -308,23 +320,22 @@ const OstraAvatar3D = (() => {
     head = new THREE.Group();
     head.position.y = NECK_TOP * bodyScale + 0.49;
     figure.add(head);
-    const skull = new THREE.Group();
-    skull.scale.set(1.04, 0.92, 0.96);
-    head.add(skull);
+
+    const volume = add(head, new THREE.SphereGeometry(0.67, 14, 12), hairHex, 0, 0.05, -0.14);
+    volume.scale.set(1.03, 0.98, 1.02);
+    const nape = add(head, new THREE.CylinderGeometry(0.36, 0.44, 0.32, 8), hairHex, 0, -0.32, -0.25);
+    nape.scale.set(1.15, 0.8, 0.62);
 
     const texture = faceTexture(data.eyes || {}, data.impression);
-    const skullMesh = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 10), mat(0xffffff, { map: texture }));
-    skullMesh.rotation.y = -Math.PI / 2;
-    skull.add(skullMesh);
+    const face = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 12), mat(0xffffff, { map: texture }));
+    face.scale.set(1.02, 0.92, 0.96);
+    face.rotation.y = -Math.PI / 2;
+    head.add(face);
 
-    const cap = add(skull, new THREE.SphereGeometry(0.67, 12, 10), hairHex, 0, 0.34, -0.05);
-    cap.scale.set(1.06, 0.5, 0.92);
-    const capDark = add(skull, new THREE.SphereGeometry(0.64, 10, 8), dark, 0, 0.26, -0.12);
-    capDark.scale.set(0.98, 0.42, 0.8);
-    bangs(skull, hairHex, streak);
-    sideLocks(skull, hairHex, dark, style === "hime");
-    backHair(skull, style, hairHex, dark);
-    accessory(skull, prop, dress);
+    bangs(head, hairHex, streak);
+    if (style !== "hime") sideLocks(head, hairHex, dark);
+    backHair(head, style, hairHex, dark);
+    accessory(head, prop, dress);
   }
 
   function disposeObject(object) {
