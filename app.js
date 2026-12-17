@@ -1,4 +1,4 @@
-/* Screen flow, tab routing, filters, modal, outfits, calendar, generator. */
+/* Screen flow, tab routing, filters, modal, outfits, calendar, generator, click. */
 const TABS = [
   { id: "characters", label: "인물 도감" },
   { id: "calendar", label: "연례 재앙 달력" },
@@ -302,6 +302,10 @@ function setTab(id, options = {}) {
     if (location.hash !== next) history.replaceState(null, "", next);
   }
   announce(`${TABS.find((tab) => tab.id === id).label} 탭`);
+  if (state.entered) {
+    if (id === "generator") audioController.switchBGM("generator");
+    else if (id === "characters" || id === "calendar") audioController.switchBGM("main");
+  }
   if (id === "generator") {
     openGenerator();
     if (window.OstraAvatar3D) OstraAvatar3D.resume();
@@ -420,6 +424,20 @@ function trapTab(event) {
   }
 }
 
+const lastUiClick = { key: null, at: 0 };
+
+function onUiClick(event) {
+  const control = event.target.closest("button, [role='button'], label, input[type='checkbox']");
+  if (!control || control.closest("#enter")) return;
+  if (control.matches(":disabled, [aria-disabled='true']")) return;
+  const key = control.closest("label") || control;
+  const now = performance.now();
+  if (key === lastUiClick.key && now - lastUiClick.at < 40) return;
+  lastUiClick.key = key;
+  lastUiClick.at = now;
+  audioController.playClick();
+}
+
 function updateBgm(audioState) {
   const on = Boolean(audioState && audioState.playing);
   els.bgm.classList.toggle("is-on", on);
@@ -430,8 +448,7 @@ function updateBgm(audioState) {
 function enterApp() {
   if (state.entered) return;
   state.entered = true;
-  OstraAudio.playCrystalChime();
-  OstraAudio.startBGM();
+  audioController.enterSite();
   els.splash.classList.add("is-done");
   els.splash.setAttribute("aria-hidden", "true");
   els.shell.removeAttribute("inert");
@@ -442,6 +459,7 @@ function enterApp() {
 
 function showSplash() {
   closeModal();
+  audioController.returnToSplash();
   state.entered = false;
   els.splash.classList.remove("is-done");
   els.splash.setAttribute("aria-hidden", "false");
@@ -802,12 +820,13 @@ function init() {
   renderMonths();
   renderDetail();
   bindGenerator();
-  OstraAudio.subscribe(updateBgm);
-  updateBgm(OstraAudio.getState());
+  audioController.subscribe(updateBgm);
+  updateBgm(audioController.getState());
 
+  document.addEventListener("click", onUiClick);
   els.enter.addEventListener("click", enterApp);
   els.home.addEventListener("click", showSplash);
-  els.bgm.addEventListener("click", () => OstraAudio.toggleBGM());
+  els.bgm.addEventListener("click", () => audioController.toggleMute());
   els.tabs.addEventListener("click", (event) => {
     const tab = event.target.closest("[data-tab]");
     if (tab) setTab(tab.dataset.tab);
