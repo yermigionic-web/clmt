@@ -1178,22 +1178,40 @@ img { max-width: 100%; display: block; }
 .gen-sheet-top {
   flex: none;
   display: flex;
-  align-items: center;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   min-width: 0;
 }
 
-.gen-chibi {
-  width: 126px;
-  height: 142px;
-  flex: none;
+.gen-figure { width: 100%; }
+
+.gen-stage {
+  width: 100%;
+  height: clamp(168px, 30vh, 236px);
   border-radius: 16px;
+  overflow: hidden;
+  touch-action: none;
   background:
-    radial-gradient(circle at 50% 46%, var(--blue-0) 0 46%, transparent 47%),
-    radial-gradient(circle at 50% 46%, var(--lilac-0), transparent 68%);
+    radial-gradient(circle at 50% 78%, var(--blue-0) 0 26%, transparent 27%),
+    radial-gradient(circle at 50% 40%, var(--lilac-0), transparent 72%);
 }
 
-.gen-chibi svg { width: 100%; height: 100%; display: block; }
+.gen-stage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+}
+
+.gen-stage.is-grabbing canvas { cursor: grabbing; }
+
+.gen-drag-hint {
+  margin: 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+}
 
 .gen-sheet-intro {
   min-width: 0;
@@ -1382,6 +1400,7 @@ img { max-width: 100%; display: block; }
   .view { overflow: auto; }
   .char-grid { min-height: 540px; }
   .month-grid { min-height: 420px; }
+  .gen-stage { height: 168px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
