@@ -1,5 +1,6 @@
 /* Ostra guide data.
-   Drop-in art: ./assets/characters/<file>
+   Drop-in art: ./assets/standing/formal/<name>_formal.png
+                 ./assets/standing/casual/<name>_casual.png
    Drop-in music: ./assets/bgm.mp3
    Logo: ./assets/logo/clmt-logo.png
    A future tab can read window.OSTRA without editing this file's shape. */

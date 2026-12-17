@@ -66,7 +66,8 @@ function scopeList() {
 }
 
 function artSrc(filename) {
-  return `./assets/characters/${filename}`;
+  const folder = /_casual\.png$/.test(filename) ? "casual" : "formal";
+  return `./assets/standing/${folder}/${filename}`;
 }
 
 function riskRank(risk) {
@@ -139,7 +140,7 @@ function renderGrid() {
   els.count.textContent = `${people.length}명`;
   els.grid.innerHTML = people.map((character) => `
     <button class="char-card" type="button" data-char="${esc(character.id)}" aria-label="${esc(character.nameKo)} 상세">
-      ${artMarkup(character.art.formal, "상반신", tintClass(character))}
+      ${artMarkup(character.art.formal, "공적 복장", tintClass(character))}
       <span class="char-meta">
         <span class="meta-top">
           <span class="name-line">
