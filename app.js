@@ -306,7 +306,12 @@ function setTab(id, options = {}) {
     if (id === "generator") audioController.switchBGM("generator");
     else if (id === "characters" || id === "calendar") audioController.switchBGM("main");
   }
-  if (id === "generator") openGenerator();
+  if (id === "generator") {
+    openGenerator();
+    if (window.OstraAvatar3D) OstraAvatar3D.resume();
+  } else if (window.OstraAvatar3D) {
+    OstraAvatar3D.pause();
+  }
 }
 
 function setStratum(stratum) {
@@ -599,85 +604,18 @@ function renderGeneratorSlots() {
   els.genNames.innerHTML = GEN_NAME_SLOTS.map(slotMarkup).join("");
   els.genSlots.innerHTML = GEN_GRID_SLOTS.map(slotMarkup).join("");
   GEN_ORDER.forEach((id) => paintSlot(id));
-  renderChibi();
+  syncAvatar();
   renderLiveCaption();
 }
 
-function chibiMood(text) {
-  const line = String(text || "");
-  if (/나른|잠이|올빼미|퇴폐|흑표범|불면증/.test(line)) return "sleepy";
-  if (/냉소|서늘|냉미|뱀|매 상|도자기|포커페이스|까마귀/.test(line)) return "cool";
-  if (/여우|족제비|다람쥐|비딱|능글/.test(line)) return "sly";
-  if (/해맑|화사|아기 사슴|골든|온화|수달|송골매|사자/.test(line)) return "bright";
-  return "soft";
-}
-
-function chibiBrow(cx, mood, side) {
-  const ink = `stroke="#23262C" stroke-width="2.6" fill="none" stroke-linecap="round"`;
-  if (mood === "sleepy") return `<path d="M${cx - 12} 90 H${cx + 12}" ${ink}/>`;
-  if (mood === "sly" && side < 0) return `<path d="M${cx - 12} 82 Q${cx} 72 ${cx + 12} 80" ${ink}/>`;
-  if (mood === "cool") {
-    const y1 = side < 0 ? 84 : 78;
-    const y2 = side < 0 ? 78 : 84;
-    return `<path d="M${cx - 12} ${y1} Q${cx} ${Math.min(y1, y2)} ${cx + 12} ${y2}" ${ink}/>`;
-  }
-  return `<path d="M${cx - 12} 82 Q${cx} 74 ${cx + 12} 82" ${ink}/>`;
-}
-
-function chibiEye(cx, iris, mood) {
-  const sleepy = mood === "sleepy";
-  const ry = sleepy ? 8 : 15;
-  const irisR = sleepy ? 5 : 7.4;
-  return `
-    <ellipse cx="${cx}" cy="108" rx="13" ry="${ry}" fill="#FFFFFF" stroke="#23262C" stroke-width="3"/>
-    <circle cx="${cx + 1}" cy="110" r="${irisR}" fill="${safeHex(iris)}"/>
-    <circle cx="${cx + 1}" cy="110" r="3.2" fill="#23262C"/>
-    <circle cx="${cx + 4}" cy="106" r="1.7" fill="#FFFFFF"/>`;
-}
-
-function chibiMouth(mood) {
-  const ink = `stroke="#23262C" stroke-width="2.6" fill="none" stroke-linecap="round"`;
-  if (mood === "bright") return `<path d="M86 132 Q100 146 114 132" ${ink}/>`;
-  if (mood === "sly") return `<path d="M88 134 Q102 136 116 126" ${ink}/>`;
-  if (mood === "cool") return `<path d="M90 134 H112" ${ink}/>`;
-  if (mood === "sleepy") return `<path d="M92 134 H110" ${ink}/>`;
-  return `<path d="M90 132 Q100 140 110 132" ${ink}/>`;
-}
-
-function chibiMarkup(hair, eyes, impression) {
-  const mood = chibiMood(impression);
-  const main = safeHex(hair && hair.hex);
-  const streak = safeHex((hair && hair.hex2) || (hair && hair.hex));
-  const left = safeHex(eyes && eyes.hex);
-  const right = safeHex((eyes && eyes.hex2) || (eyes && eyes.hex));
-  const pen = `stroke="#23262C" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"`;
-  return `
-    <svg viewBox="0 0 200 220" aria-hidden="true">
-      <ellipse cx="100" cy="208" rx="38" ry="6" fill="#E4F0FF"/>
-      <path d="M48 112c0-46 24-74 52-74s52 28 52 74c2 28-8 52-18 64-14 10-24 12-34 12s-20-2-34-12c-10-12-20-36-18-64z" fill="${main}" ${pen}/>
-      <path d="M76 156c6 16 14 28 24 28s18-12 24-28l18 48c-12 8-26 12-42 12s-30-4-42-12l18-48z" fill="#E7DFFF" ${pen}/>
-      <path d="M78 168c-16 10-20 26-10 34" fill="none" ${pen}/>
-      <path d="M122 168c16 10 20 26 10 34" fill="none" ${pen}/>
-      <path d="M94 158h12l-6 10z" fill="#FFF176" ${pen}/>
-      <circle cx="100" cy="104" r="48" fill="#FFFFFF" ${pen}/>
-      <path d="M54 108C62 58 78 46 100 46s38 12 46 62c-16-22-30-30-46-30s-30 8-46 30z" fill="${main}" ${pen}/>
-      <path d="M58 112c-10 22-8 46 10 56 8-20 8-38 2-56z" fill="${main}" ${pen}/>
-      <path d="M142 112c10 22 8 46-10 56-8-20-8-38-2-56z" fill="${streak}" ${pen}/>
-      <path d="M118 70c12 12 20 30 22 46-10-8-16-24-22-46z" fill="${streak}" ${pen}/>
-      <path d="M74 62l-14-10 3 16 11-6z" fill="#FFF176" ${pen}/>
-      <path d="M74 62l16-4-3 15-13-11z" fill="#FFF176" ${pen}/>
-      ${chibiBrow(82, mood, -1)}
-      ${chibiBrow(118, mood, 1)}
-      ${chibiEye(82, left, mood)}
-      ${chibiEye(118, right, mood)}
-      ${mood === "cool" ? "" : `<ellipse cx="66" cy="124" rx="8" ry="4.5" fill="#F4A6B8"/><ellipse cx="134" cy="124" rx="8" ry="4.5" fill="#F4A6B8"/>`}
-      ${chibiMouth(mood)}
-    </svg>`;
-}
-
-function renderChibi() {
-  if (!els.genChibi || !gen.values.hair) return;
-  els.genChibi.innerHTML = chibiMarkup(gen.values.hair, gen.values.eyes, gen.values.impression);
+function syncAvatar() {
+  if (!window.OstraAvatar3D || !gen.values.hair) return;
+  OstraAvatar3D.update({
+    hair: gen.values.hair,
+    eyes: gen.values.eyes,
+    impression: gen.values.impression,
+    height: gen.values.height,
+  }, { pop: !reduceMotion });
 }
 
 function fullName() {
@@ -787,7 +725,7 @@ function rollIds(ids, options = {}) {
   renderLiveCaption();
   const wait = reduceMotion ? 20 : active.length * 34 + 5 * 46 + 30;
   window.setTimeout(() => {
-    renderChibi();
+    syncAvatar();
     if (options.commit) commitPersona();
   }, wait);
 }
@@ -798,7 +736,7 @@ function rerollOne(id) {
   animateSlot(id, next, 0);
   renderLiveCaption();
   window.setTimeout(() => {
-    renderChibi();
+    syncAvatar();
   }, reduceMotion ? 20 : 320);
 }
 
@@ -813,7 +751,6 @@ function openGenerator() {
     commitPersona();
     return;
   }
-  renderChibi();
   renderLiveCaption();
 }
 
@@ -825,6 +762,7 @@ function bindGenerator() {
   els.genLiveName = document.getElementById("gen-live-name");
   els.genLiveMeta = document.getElementById("gen-live-meta");
   els.genToast = document.getElementById("gen-toast");
+  if (window.OstraAvatar3D) OstraAvatar3D.mount(els.genChibi);
   const consoleEl = document.getElementById("gen-console");
   if (!consoleEl) return;
   document.getElementById("gen-roll").addEventListener("click", () => rollIds(GEN_ORDER));

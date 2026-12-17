@@ -87,7 +87,10 @@
             </div>
             <aside class="gen-sheet">
               <div class="gen-sheet-top">
-                <div id="gen-chibi" class="gen-chibi" aria-hidden="true"></div>
+                <div class="gen-figure">
+                  <div id="gen-chibi" class="gen-stage" aria-hidden="true"></div>
+                  <p class="gen-drag-hint">드래그해서 360° 돌려보기</p>
+                </div>
                 <div class="gen-sheet-intro">
                   <p id="gen-live-name" class="gen-live-name"></p>
                   <p id="gen-live-meta" class="gen-live-meta"></p>
@@ -108,8 +111,10 @@
     <p id="live" class="sr-only" aria-live="polite"></p>
   </div>
   <noscript><p class="noscript">가이드를 여시려면 자바스크립트가 필요합니다.</p></noscript>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="./data.js"></script>
   <script src="./generator-data.js"></script>
+  <script src="./avatar3d.js"></script>
   <script src="./audio.js"></script>
   <script src="./app.js"></script>
 </body>
