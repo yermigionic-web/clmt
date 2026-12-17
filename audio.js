@@ -1,17 +1,29 @@
-/* Crystal chime via Web Audio, plus a BGM slot for ./assets/bgm.mp3.
-   A missing music file must not throw. The player simply stays silent. */
-const OstraAudio = (() => {
-  const BGM_SRC = "./assets/bgm.mp3";
+/* Crystal chime via Web Audio, plus two looping BGM tracks.
+   main: ./bgm/CLMT.mp3 (인물 도감, 연례 재앙 달력)
+   generator: ./bgm/persona-maker.mp3 (영애 생성기)
+   A missing file or a blocked autoplay must not throw. */
+const audioController = (() => {
+  const TARGET_VOLUME = 0.35;
+  const SOURCES = {
+    main: "./bgm/CLMT.mp3",
+    generator: "./bgm/persona-maker.mp3",
+  };
   const NOTES = [1046.5, 1318.51, 1567.98, 1975.53, 2349.32];
   const STEP = 0.028;
 
   let ctx = null;
   let bus = null;
-  let bgm = null;
-  let wanted = false;
-  let playing = false;
+  let siteOpen = false;
+  let booting = false;
+  let isMuted = false;
+  let activeTrackKey = "main";
+  let bootTimer = 0;
+  let rafId = 0;
   let fadeToken = 0;
+  let playToken = 0;
   let onChange = () => {};
+  const playStamp = { main: 0, generator: 0 };
+  const stopStamp = { main: 0, generator: 0 };
 
   function getCtx() {
     if (ctx) return ctx;
@@ -113,110 +125,273 @@ const OstraAudio = (() => {
     }
   }
 
+  function makeAudio(src) {
+    let audio;
+    try {
+      audio = new Audio();
+    } catch (err) {
+      return null;
+    }
+    audio.preload = "auto";
+    audio.loop = true;
+    audio.volume = 0;
+    audio.src = src;
+    audio.addEventListener("error", () => {});
+    return audio;
+  }
+
+  const tracks = {
+    main: makeAudio(SOURCES.main),
+    generator: makeAudio(SOURCES.generator),
+  };
+
   function emit() {
     onChange(getState());
   }
 
-  function armBgm() {
-    if (bgm) return bgm;
-    try {
-      bgm = new Audio();
-    } catch (err) {
-      return null;
-    }
-    bgm.preload = "none";
-    bgm.loop = true;
-    bgm.volume = 0;
-    bgm.setAttribute("data-armed", "1");
-    bgm.src = BGM_SRC;
-    bgm.addEventListener("error", () => {
-      playing = false;
-      emit();
-    });
-    bgm.addEventListener("ended", () => {
-      playing = false;
-      emit();
-    });
-    return bgm;
+  function clampVolume(value) {
+    if (Number.isNaN(value)) return 0;
+    return Math.min(1, Math.max(0, value));
   }
 
-  function fadeTo(audio, target) {
+  function safeSeek(audio, time) {
+    if (!audio) return;
+    try {
+      audio.currentTime = time;
+    } catch (err) {
+      /* not loaded yet */
+    }
+  }
+
+  function keyOf(audio) {
+    if (audio && audio === tracks.main) return "main";
+    if (audio && audio === tracks.generator) return "generator";
+    return "";
+  }
+
+  function playSafe(audio) {
+    if (!audio) return;
+    const key = keyOf(audio);
+    if (key) playStamp[key] += 1;
+    const stamp = key ? playStamp[key] : 0;
+    try {
+      const pending = audio.play();
+      if (pending && typeof pending.then === "function") {
+        pending
+          .then(() => {
+            if (key && stopStamp[key] >= stamp) audio.pause();
+          })
+          .catch(() => {});
+      }
+    } catch (err) {
+      /* autoplay or a missing file */
+    }
+  }
+
+  function silence(audio) {
+    if (!audio) return;
+    const key = keyOf(audio);
+    if (key) stopStamp[key] = playStamp[key];
+    audio.pause();
+    audio.volume = 0;
+  }
+
+  function pauseAll() {
+    Object.keys(tracks).forEach((key) => silence(tracks[key]));
+  }
+
+  function cancelFade() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
     fadeToken += 1;
+  }
+
+  function easeInOut(t) {
+    return t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+  }
+
+  function fade(steps, duration, onDone) {
+    const live = steps.filter((step) => step.audio);
+    if (!live.length) {
+      if (onDone) onDone();
+      return;
+    }
+    cancelFade();
     const token = fadeToken;
-    const from = audio.volume;
+    const from = live.map((step) => step.audio.volume);
     const began = performance.now();
-    const dur = 900;
-    function tick(now) {
+    const tick = (now) => {
       if (token !== fadeToken) return;
-      const t = Math.min(1, (now - began) / dur);
-      audio.volume = from + (target - from) * t;
-      if (t < 1) requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
+      const raw = duration <= 0 ? 1 : Math.min(1, (now - began) / duration);
+      const curved = easeInOut(raw);
+      live.forEach((step, index) => {
+        step.audio.volume = clampVolume(from[index] + (step.to - from[index]) * curved);
+      });
+      if (raw < 1) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
+      rafId = 0;
+      if (token !== fadeToken) return;
+      live.forEach((step) => {
+        if (step.pause) silence(step.audio);
+      });
+      if (onDone) onDone();
+      emit();
+    };
+    rafId = requestAnimationFrame(tick);
   }
 
-  function startBGM() {
-    wanted = true;
-    const audio = armBgm();
-    if (!audio) {
-      playing = false;
-      emit();
-      return;
-    }
-    if (!audio.paused && playing) {
-      emit();
-      return;
-    }
-    let pending;
-    try {
-      pending = audio.play();
-    } catch (err) {
-      playing = false;
-      emit();
-      return;
-    }
-    if (pending && typeof pending.then === "function") {
-      pending
-        .then(() => {
-          playing = true;
-          fadeTo(audio, 0.36);
-          emit();
-        })
-        .catch(() => {
-          playing = false;
-          emit();
-        });
-    } else {
-      playing = true;
-      emit();
-    }
+  function otherKey(trackKey) {
+    return trackKey === "main" ? "generator" : "main";
   }
 
-  function stopBGM() {
-    wanted = false;
-    playing = false;
-    fadeToken += 1;
-    if (bgm) {
-      bgm.pause();
-      bgm.volume = 0;
+  function playUp(trackKey, duration, resetGenerator) {
+    const incoming = tracks[trackKey];
+    const other = tracks[otherKey(trackKey)];
+    if (!incoming) return;
+    playToken += 1;
+    const token = playToken;
+    let started = false;
+    const begin = () => {
+      if (started || token !== playToken) return;
+      started = true;
+      if (incoming.paused) incoming.volume = 0;
+      playSafe(incoming);
+      const steps = [{ audio: incoming, to: TARGET_VOLUME }];
+      if (other && (!other.paused || other.volume > 0.001)) {
+        steps.push({ audio: other, to: 0, pause: true });
+      }
+      fade(steps, duration);
+    };
+    const needsReset = resetGenerator && trackKey === "generator" && incoming.volume <= 0.001 && incoming.currentTime > 0.05;
+    if (!needsReset) {
+      begin();
+      return;
+    }
+    incoming.volume = 0;
+    const go = () => {
+      incoming.removeEventListener("seeked", go);
+      begin();
+    };
+    incoming.addEventListener("seeked", go);
+    safeSeek(incoming, 0);
+    window.setTimeout(go, 160);
+  }
+
+  function holdPosition(audio, restoreTime) {
+    if (!audio) return;
+    audio.volume = 0;
+    if (restoreTime == null) return;
+    if (Math.abs((audio.currentTime || 0) - restoreTime) > 0.05) safeSeek(audio, restoreTime);
+  }
+
+  function enterSite() {
+    playCrystalChime();
+    window.clearTimeout(bootTimer);
+    cancelFade();
+    siteOpen = true;
+    booting = true;
+    isMuted = false;
+    activeTrackKey = "main";
+    const mainAt = tracks.main ? tracks.main.currentTime || 0 : 0;
+    pauseAll();
+    holdPosition(tracks.main, mainAt);
+    holdPosition(tracks.generator, 0);
+    bootTimer = window.setTimeout(() => {
+      bootTimer = 0;
+      booting = false;
+      if (!siteOpen || isMuted) {
+        pauseAll();
+        emit();
+        return;
+      }
+      playUp(activeTrackKey, 1200, true);
+      emit();
+    }, 250);
+    emit();
+  }
+
+  function switchBGM(trackKey) {
+    if (trackKey !== "main" && trackKey !== "generator") return;
+    if (booting) {
+      if (trackKey !== activeTrackKey) {
+        activeTrackKey = trackKey;
+        emit();
+      }
+      return;
+    }
+    if (!siteOpen || trackKey === activeTrackKey) return;
+    activeTrackKey = trackKey;
+    if (isMuted) {
+      if (trackKey === "generator") safeSeek(tracks.generator, 0);
+      emit();
+      return;
+    }
+    playUp(trackKey, 850, true);
+    emit();
+  }
+
+  function returnToSplash() {
+    window.clearTimeout(bootTimer);
+    bootTimer = 0;
+    booting = false;
+    siteOpen = false;
+    playToken += 1;
+    const steps = Object.keys(tracks)
+      .map((key) => tracks[key])
+      .filter((audio) => audio && (!audio.paused || audio.volume > 0.001))
+      .map((audio) => ({ audio, to: 0, pause: true }));
+    const finish = () => {
+      pauseAll();
+      activeTrackKey = "main";
+      isMuted = false;
+      emit();
+    };
+    if (steps.length) fade(steps, 500, finish);
+    else finish();
+    emit();
+  }
+
+  function toggleMute() {
+    if (!siteOpen) return;
+    isMuted = !isMuted;
+    if (isMuted) {
+      playToken += 1;
+      const steps = Object.keys(tracks)
+        .map((key) => tracks[key])
+        .filter((audio) => audio && (!audio.paused || audio.volume > 0.001))
+        .map((audio) => ({ audio, to: 0, pause: true }));
+      if (steps.length) fade(steps, 250);
+      else cancelFade();
+    } else if (!booting) {
+      playUp(activeTrackKey, 400, false);
     }
     emit();
   }
 
-  function toggleBGM() {
-    if (wanted && playing) stopBGM();
-    else startBGM();
-  }
-
   function getState() {
-    return { wanted, playing };
+    return {
+      isMuted,
+      activeTrackKey,
+      playing: siteOpen && !isMuted,
+    };
   }
 
   function subscribe(fn) {
     onChange = typeof fn === "function" ? fn : () => {};
   }
 
-  return { playCrystalChime, startBGM, stopBGM, toggleBGM, getState, subscribe };
+  return {
+    playCrystalChime,
+    enterSite,
+    switchBGM,
+    returnToSplash,
+    toggleMute,
+    getState,
+    subscribe,
+  };
 })();
 
-window.OstraAudio = OstraAudio;
+window.audioController = audioController;
+window.OstraAudio = audioController;

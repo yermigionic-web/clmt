@@ -302,6 +302,10 @@ function setTab(id, options = {}) {
     if (location.hash !== next) history.replaceState(null, "", next);
   }
   announce(`${TABS.find((tab) => tab.id === id).label} 탭`);
+  if (state.entered) {
+    if (id === "generator") audioController.switchBGM("generator");
+    else if (id === "characters" || id === "calendar") audioController.switchBGM("main");
+  }
   if (id === "generator") openGenerator();
 }
 
@@ -425,8 +429,7 @@ function updateBgm(audioState) {
 function enterApp() {
   if (state.entered) return;
   state.entered = true;
-  OstraAudio.playCrystalChime();
-  OstraAudio.startBGM();
+  audioController.enterSite();
   els.splash.classList.add("is-done");
   els.splash.setAttribute("aria-hidden", "true");
   els.shell.removeAttribute("inert");
@@ -437,6 +440,7 @@ function enterApp() {
 
 function showSplash() {
   closeModal();
+  audioController.returnToSplash();
   state.entered = false;
   els.splash.classList.remove("is-done");
   els.splash.setAttribute("aria-hidden", "false");
@@ -864,12 +868,12 @@ function init() {
   renderMonths();
   renderDetail();
   bindGenerator();
-  OstraAudio.subscribe(updateBgm);
-  updateBgm(OstraAudio.getState());
+  audioController.subscribe(updateBgm);
+  updateBgm(audioController.getState());
 
   els.enter.addEventListener("click", enterApp);
   els.home.addEventListener("click", showSplash);
-  els.bgm.addEventListener("click", () => OstraAudio.toggleBGM());
+  els.bgm.addEventListener("click", () => audioController.toggleMute());
   els.tabs.addEventListener("click", (event) => {
     const tab = event.target.closest("[data-tab]");
     if (tab) setTab(tab.dataset.tab);
