@@ -1202,6 +1202,8 @@ img { max-width: 100%; display: block; }
   height: 100%;
   display: block;
   cursor: grab;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
 }
 
 .gen-stage.is-grabbing canvas { cursor: grabbing; }
